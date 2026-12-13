@@ -3,6 +3,7 @@ _private/
 .env
 *.env
 .venv/
+p1b-rulesmith/
 .cache/
 __pycache__/
 *.pyc

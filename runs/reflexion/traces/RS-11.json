@@ -1,0 +1,49 @@
+{
+  "task_id": "RS-11",
+  "lessons": [
+    "The code broke Rule 1, which states that `submitted_at` must be a timezone-aware datetime in UTC. The inclusion of the `pytz` library, which was not available in the execution environment, caused a `ModuleNotFoundError`. For future implementations, ensure that all necessary dependencies are available or use Python's built-in `zoneinfo` module (available from Python 3.9 onward) for timezone handling instead of relying on third-party libraries.",
+    "The code broke rule 1, which states that the datetime should be converted to New York local time. The error occurred because the code used `ZoneInfo`, which may not be available in certain environments, leading to a `ZoneInfoNotFoundError`. Next time, ensure that the environment supports the required timezone library, or use a more universally available method for timezone handling, such as `pytz`, to avoid these issues. Additionally, confirm that the comparison with the cutoff time correctly accounts for the timezone used in both datetime objects."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import datetime, date, timedelta\nimport pytz  # Note: pytz is a third-party library included for timezone handling.\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Define New York timezone\n    new_york_tz = pytz.timezone(\"America/New_York\")\n\n    # Convert the submitted_at datetime to New York time\n    submitted_at_ny = submitted_at.astimezone(new_york_tz)\n\n    # Get the date in New York time\n    ny_date = submitted_at_ny.date()\n    \n    # Define cutoff time (5:00 PM New York time)\n    cutoff_time = new_york_tz.localize(datetime.combine(ny_date, datetime.min.time()) + timedelta(hours=17))\n\n    # Check if it's a business day and before cutoff\n    if submitted_at_ny < cutoff_time and submitted_at_ny.weekday() < 5 and ny_date not in holidays:\n        return ny_date\n\n    # If we are here, it means either it's after the cutoff, or it's not a business day\n    # Move to next business day\n    next_business_day = ny_date + timedelta(days=1)\n\n    # Skip weekends\n    while next_business_day.weekday() >= 5 or next_business_day in holidays:\n        next_business_day += timedelta(days=1)\n\n    return next_business_day\n\n# Example usage:\nif __name__ == \"__main__\":\n    print(wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=pytz.utc), {date(2026, 11, 26)}))  # Output: date(2026, 11, 25)\n    print(wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=pytz.utc), {date(2026, 11, 26)}))  # Output: date(2026, 11, 27)\n    print(wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=pytz.utc), set()))  # Output: date(2026, 11, 30)\n",
+      "passed": 0,
+      "total": null,
+      "failures": [],
+      "error": "Traceback (most recent call last):\n  File \"E:\\AAA Siva Yasa Nov 2026\\Satvik\\p1b-rulesmith\\harness\\_child.py\", line 31, in <module>\n    fn = getattr(load(sol_path, \"solution\"), func_name)\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\AAA Siva Yasa Nov 2026\\Satvik\\p1b-rulesmith\\harness\\_child.py\", line 13, in load\n    spec.loader.exec_module(mod)\n  File \"<frozen importlib._bootstrap_external>\", line 999, in exec_module\nModuleNotFoundError: No module named 'pytz'\n"
+    },
+    {
+      "n": 2,
+      "code": "from datetime import datetime, date, timedelta\nfrom zoneinfo import ZoneInfo\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Define New York timezone\n    new_york_tz = ZoneInfo(\"America/New_York\")\n\n    # Convert the submitted_at datetime to New York time\n    submitted_at_ny = submitted_at.astimezone(new_york_tz)\n\n    # Get the date in New York time\n    ny_date = submitted_at_ny.date()\n    \n    # Define cutoff time (5:00 PM New York time)\n    cutoff_time = datetime.combine(ny_date, datetime.min.time(), tzinfo=new_york_tz) + timedelta(hours=17)\n\n    # Check if it's a business day and before cutoff\n    if submitted_at_ny < cutoff_time and submitted_at_ny.weekday() < 5 and ny_date not in holidays:\n        return ny_date\n\n    # If we are here, it means either it's after the cutoff, or it's not a business day\n    # Move to the next business day\n    next_business_day = ny_date + timedelta(days=1)\n\n    # Skip weekends\n    while next_business_day.weekday() >= 5 or next_business_day in holidays:\n        next_business_day += timedelta(days=1)\n\n    return next_business_day\n\n# Example usage:\nif __name__ == \"__main__\":\n    print(wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=ZoneInfo(\"UTC\")), {date(2026, 11, 26)}))  # Output: date(2026, 11, 25)\n    print(wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=ZoneInfo(\"UTC\")), {date(2026, 11, 26)}))  # Output: date(2026, 11, 27)\n    print(wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=ZoneInfo(\"UTC\")), set()))  # Output: date(2026, 11, 30)\n",
+      "passed": 0,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "raised ZoneInfoNotFoundError: 'No time zone found with key America/New_York'"
+        },
+        {
+          "name": "visible_2",
+          "call": "wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "raised ZoneInfoNotFoundError: 'No time zone found with key America/New_York'"
+        },
+        {
+          "name": "visible_3",
+          "call": "wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc), set())",
+          "message": "raised ZoneInfoNotFoundError: 'No time zone found with key America/New_York'"
+        }
+      ],
+      "error": null
+    },
+    {
+      "n": 3,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Ensure submitted_at is in UTC\n    if submitted_at.tzinfo is None or submitted_at.tzinfo.utcoffset(submitted_at) is None:\n        raise ValueError(\"submitted_at must be a timezone-aware datetime in UTC.\")\n    \n    # Define the New York time offset and calculate the current time in New York\n    new_york_offset = timedelta(hours=-5)  # Standard time offset for New York\n    cutoff_time_utc = datetime.combine(submitted_at.date(), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=17)\n\n    # Convert submitted_at to New York time\n    submitted_at_ny = submitted_at + (new_york_offset if submitted_at.dst() is None else new_york_offset + timedelta(hours=1))\n\n    # Get the New York date\n    ny_date = submitted_at_ny.date()\n    \n    # Check if it's a business day and before cutoff\n    if submitted_at_ny < cutoff_time_utc and submitted_at_ny.weekday() < 5 and ny_date not in holidays:\n        return ny_date\n    \n    # Move to the next business day\n    next_business_day = ny_date + timedelta(days=1)\n\n    # Skip weekends and holidays\n    while next_business_day.weekday() >= 5 or next_business_day in holidays:\n        next_business_day += timedelta(days=1)\n\n    return next_business_day\n\n# Example usage:\nif __name__ == \"__main__\":\n    print(wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)}))  # Output: date(2026, 11, 25)\n    print(wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=timezone.utc), {date(2026, 11, 26)}))  # Output: date(2026, 11, 27)\n    print(wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc), set()))  # Output: date(2026, 11, 30)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null
+    }
+  ]
+}

@@ -15,7 +15,7 @@ from harness.runner import TASKS, run_tests
 from langgraph.graph import StateGraph, END
 from starter.oneshot import ask_llm, extract_code
 
-MAX_ATTEMPTS = 4   # TODO: choose and justify
+MAX_ATTEMPTS = 7  # TODO: choose and justify
 
 
 class State(TypedDict):
@@ -33,7 +33,11 @@ def generate(state: State) -> dict:
               "Return one python code block with the full module, imports included.\n\n" + state["spec"])
     if state["lessons"]:
         # TODO: add the lessons (and maybe the previous code) to the prompt. Wording matters: experiment.
-        pass
+         numbered = "\n".join(f"{i}. {lesson}" for i, lesson in enumerate(state["lessons"], 1))
+         prompt += ("\n\n## Your previous attempt failed tests\n"
+                   "Here is your previous code:\n```python\n" + state["code"] + "\n```\n\n"
+                   "Lessons learned from earlier attempts (follow ALL of them):\n" + numbered +
+                   "\n\nWrite a corrected version that follows every rule in the spec and every lesson above.")
     code = extract_code(ask_llm(prompt))
     return {"code": code}
 
@@ -50,13 +54,32 @@ def reflect(state: State) -> dict:
     """Turn the test failures into a short, specific lesson for the next attempt."""
     # TODO: build a prompt with the spec, the code and the failures (state["test_report"]).
     #       Ask for 2-4 sentences: which numbered rule was broken, and what to do differently.
-    lesson = "TODO"
+    report = state["test_report"]
+    if report["error"]:
+        what_went_wrong = "The code crashed or could not be loaded:\n" + report["error"]
+    else:
+        what_went_wrong = "\n".join(
+            f"- {f['name']}: {f['call']} -> {f['message']}" for f in report["failures"])
+
+    prompt = ("You wrote a Python function for the rule below, and it failed tests.\n\n"
+              "## Rule spec\n" + state["spec"] +
+              "\n\n## Your code\n```python\n" + state["code"] + "\n```\n\n"
+              "## What went wrong\n" + what_went_wrong +
+              "\n\nWrite a lesson in 2-4 sentences: which numbered rule in the spec was broken, "
+              "why the code broke it, and exactly what to do differently next time. "
+              "Be specific (name the comparison, rounding mode, time zone or boundary). "
+              "Do not write any code.")
+    lesson = ask_llm(prompt).strip()
     return {"lessons": [lesson]}
 
 
 def should_continue(state: State) -> str:
     # TODO: return "done" when all tests pass or MAX_ATTEMPTS is reached, else "reflect".
-    return "done"
+    if state["test_report"]["all_passed"]:
+        return "done"                                  # success: all visible tests pass
+    if len(state["attempts"]) >= MAX_ATTEMPTS:
+        return "done"                                  # out of attempts: stop and keep the last code
+    return "reflect"  
 
 
 def build_graph():
